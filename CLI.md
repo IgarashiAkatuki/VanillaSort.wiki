@@ -1,6 +1,6 @@
 # Command-line tutorial
 
-**English** | [简体中文](https://github.com/IgarashiAkatuki/VanillaSort/wiki/CLI-zh-CN) · [Wiki home](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Home)
+**English** | [简体中文](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%91%BD%E4%BB%A4%E8%A1%8C%E6%95%99%E7%A8%8B) · [Wiki home](https://github.com/IgarashiAkatuki/VanillaSort/wiki/English-Wiki)
 
 ## 1. Prepare a four-channel input
 

@@ -1,6 +1,6 @@
 # Installation and deployment
 
-**English** | [简体中文](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Installation-zh-CN) · [Wiki home](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Home)
+**English** | [简体中文](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%AE%89%E8%A3%85%E4%B8%8E%E9%83%A8%E7%BD%B2) · [Wiki home](https://github.com/IgarashiAkatuki/VanillaSort/wiki/English-Wiki)
 
 ## Environment
 
