@@ -2,33 +2,39 @@
 
 **English** | [简体中文](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%8F%82%E6%95%B0%E9%85%8D%E7%BD%AE) · [Wiki home](https://github.com/IgarashiAkatuki/VanillaSort/wiki/English-Wiki)
 
-## Shared API and SpikeInterface parameters
+## Choose the entry point first
 
-The direct API and SpikeInterface wrapper share these 17 options. `None` threshold/SNR overrides select the values in the loaded model configuration.
+For 0.3.0, use [Choosing a pipeline](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Pipelines) to select `pipeline="auto"`, `"full"` or `"local"`. See [Engine options](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Engine-options) for recommended settings and the `engine_kwargs` dictionary. The following 17 keys are accepted by both `vanillasort.sort()` and the SpikeInterface 0.106.0 wrapper. The direct API also accepts `pipeline`, `engine_kwargs` and `gate_fn`. Routing effects below refer to automatic selection.
 
-| Parameter | Default | Meaning |
+| `sort()` parameter | API default | Effect in 0.3.0 |
 | --- | --- | --- |
-| `model` | `"default"` | Published pretrained bundle. |
-| `model_path` | `None` | Local combined `.pt` or directory with config and two weights. |
-| `device` | `"auto"` | CUDA when available, otherwise CPU; also `cpu`, `cuda`, `cuda:N`. |
-| `seed` | `0` | Integer from 0 to 2³²−1 for initialization. |
-| `components` | `22` | Local GMM K per neighborhood/segment, integer ≥ 2. |
-| `profile` | `"d1"` | `d1` or `canonical` model profile. |
-| `enable_gate` | `True` | Enable SNR event selection. |
-| `threshold` | `None` | Minimum detector score in [0, 1]; model profile default. |
-| `direct_keep` | `None` | Direct-acceptance score in [0, 1]; model profile default. |
-| `primary_snr` | `None` | Finite nonnegative strongest-channel SNR minimum; model default 3. |
-| `secondary_snr` | `None` | Finite nonnegative additional-channel SNR minimum; model default 2. |
-| `min_secondary_channels` | `None` | Integer 1–3, number of additional channels; model default 1. |
-| `detector_batch` | `8` | Positive detector chunk count per batch. |
-| `embedding_batch` | `128` | Positive waveform count per batch. |
-| `neighborhood_mode` | `"dense"` | `dense` neighborhoods or a deterministic `cover` subset. |
-| `target_units` | `None` | Optional positive output-unit target per segment, including K=1. |
-| `postprocessing` | `None` | Fixed-K option dictionary; supplied together with `target_units`. |
+| `model` | `"default"` | Published checkpoint bundle. |
+| `model_path` | `None` | Local combined `.pt` bundle or model directory. Standard architecture can still run full. |
+| `device` | `"auto"` | CUDA if available, otherwise CPU. Accepts `"cpu"`, `"cuda"` or `"cuda:N"`. |
+| `seed` | `0` | Integer from 0 to 2³²−1. Maps to `gmm_seed` on full. |
+| `components` | `22` | Local GMM size per patch and segment, integer ≥ 2. Passing this alone leaves auto routing unchanged. |
+| `profile` | `"d1"` | `"canonical"` selects local. The table below describes the local profiles. |
+| `enable_gate` | `True` | `False` selects local and disables its built-in SNR gate. |
+| `threshold` | `None` | Finite score in [0, 1]. Overrides `detector_base` on full if absent from `engine_kwargs`, or the profile threshold on local. |
+| `direct_keep` | `None` | Direct acceptance score in [0, 1]. An explicit value selects local. |
+| `primary_snr` | `None` | Nonnegative strongest-channel SNR minimum. Explicit values select local. Published local default 3. |
+| `secondary_snr` | `None` | Nonnegative SNR minimum on other channels. Explicit values select local. Published local default 2. |
+| `min_secondary_channels` | `None` | Integer 1–3. Explicit values select local. Published local default 1. |
+| `detector_batch` | `None` | Positive chunk count. With `None`, the API requests 4 for full and 8 for local. SpikeInterface 0.106.0 passes 8 by default. |
+| `embedding_batch` | `128` | Positive waveform count per batch on local. Full manages embedding batches internally. |
+| `neighborhood_mode` | `"dense"` | Keep `"dense"` for automatic routing. `"cover"` explicitly selects the local covering subset. |
+| `target_units` | `None` | Positive output-unit target per segment, including 1. Selects local fixed-K merging. |
+| `postprocessing` | `None` | Local fixed-K dictionary. Requires `target_units`. |
 
-A nonempty neighborhood needs at least `components` sortable events; an empty neighborhood contributes zero units. `components` sets each local GMM size. `target_units` controls the later merge stage for each segment. Segments retain independent unit identities.
+## Full engine thresholds
 
-## Preprocessing profiles
+With no override, the full engine selects a gate from the probe geometry. The general preset uses a base score of 0.039 and direct acceptance at 0.045. When all shanks have median nearest-neighbor spacing within 0.5 µm of 20 µm, the base rises to 0.044. The dense preset requires median first- and third-neighbor distances within 0.5 µm of 10 µm on every shank and uses 0.06 and 0.48. Check `audits[i]["density_gate"]` in `run.json` for the actual thresholds and SNR settings.
+
+When testing a score override, change one setting at a time. `threshold=0.139` can lift the direct threshold to the same value and bypass the SNR interval. To keep an SNR interval on the full path, an example is `engine_kwargs={"detector_base": 0.139, "detector_direct": 0.2}`. These values illustrate the mechanism. Begin with the geometry preset.
+
+## Local pipeline and CLI profiles
+
+The following profile and gate tables apply to local processing. A nonempty local patch needs at least `components` sortable events. Empty patches contribute zero units. `target_units` controls subsequent merging per segment. The CLI uses the local detector and clustering options and does not implement fixed-K merging.
 
 | Setting | `d1` | `canonical` |
 | --- | --- | --- |
@@ -40,7 +46,7 @@ A nonempty neighborhood needs at least `components` sortable events; an empty ne
 
 Both profiles apply per-channel median/MAD normalization to detector input. Event SNR uses the canonical 200–6,000 Hz filtered/MAD-normalized signal and a 12-sample radius. Provide the recording's actual sampling rate, above 12 kHz for these profiles. The pipeline preserves that rate and all sample indices.
 
-## Event selection order
+## Local event selection order
 
 1. Select detector peaks and apply 12-sample refractory suppression.
 2. Retain candidates with `score >= threshold`.
@@ -49,17 +55,18 @@ Both profiles apply per-channel median/MAD normalization to detector input. Even
 
 `threshold` is a sigmoid score in [0, 1]. SNR values are event-level negative-peak measurements. `enable_gate=False` skips step 3. If `threshold >= direct_keep`, every threshold-passing candidate takes the direct-acceptance path. For SNR selection between scores 0.139 and 0.2, set `threshold=0.139, direct_keep=0.2`.
 
-## Neighborhoods
+## Local neighborhoods
 
 `dense` uses nearest-four neighborhoods throughout each group/shank. `cover` selects a deterministic covering subset; every contact remains an input and owns one selected patch. Fewer patches mean fewer full-segment detector passes, and a different set of spatial contexts. Both modes respect group/shank boundaries.
 
-## Fixed-K merging
+## Fixed-K merging for local runs
 
 ```python
 import vanillasort
 
 sorting = vanillasort.sort(
     recording,
+    pipeline="local",
     components=22,
     target_units=10,
     neighborhood_mode="cover",
@@ -90,4 +97,4 @@ With `on_shortfall="raise"`, insufficient anchors produce `InsufficientAnchorsEr
 
 The array utility `vanillasort.postprocessing.postprocess_fixed_k(data, config)` accepts `samples`, `labels`, `scores`, and normalized `waves` of shape `(N, 72, C)`. The recording API prepares these arrays automatically. Output arrays and diagnostics are described in [Outputs](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Outputs).
 
-Source: [API](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/api.py), [gate rules](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/gating.py), [model configuration](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/configs/default.json), [postprocessing](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/postprocessing.py).
+Source: [API](https://github.com/IgarashiAkatuki/VanillaSort/blob/v0.3.0/src/vanillasort/api.py), [gate rules](https://github.com/IgarashiAkatuki/VanillaSort/blob/v0.3.0/src/vanillasort/gating.py), [model configuration](https://github.com/IgarashiAkatuki/VanillaSort/blob/v0.3.0/src/vanillasort/configs/default.json), [postprocessing](https://github.com/IgarashiAkatuki/VanillaSort/blob/v0.3.0/src/vanillasort/postprocessing.py).

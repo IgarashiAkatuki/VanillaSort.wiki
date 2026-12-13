@@ -2,7 +2,20 @@
 
 **English** | [简体中文](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E6%9E%B6%E6%9E%84%E4%B8%8E%E6%96%B9%E6%B3%95) · [Wiki home](https://github.com/IgarashiAkatuki/VanillaSort/wiki/English-Wiki)
 
-## Pipeline
+## The four-stage engine in 0.3.0
+
+Start with [Choosing a pipeline](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Pipelines) to confirm routing. The full engine operates on one segment at a time. The four stages below describe the algorithm. Progress messages can show more steps because they report preparation and separate passes.
+
+1. **Estimate motion and build candidate units.** Localize peaks, estimate rigid motion, and test whether depth-dependent displacement is supported. Register traces when needed. VanillaDet and the probe-specific SNR gate select candidates. HuiduRep embeddings feed local GMM fits. Fragment merging and tracking connect evidence across neighborhoods and time.
+2. **Match templates to voltage.** Apply spatial whitening, screen weakly supported candidates, then match drift-aware templates to the whitened traces. Two matching passes are requested by default. `template_recall_z` controls the evidence required for template-based recovery.
+3. **Clean up units.** Split mixed clusters, reconcile coincident events, link fragments, prune noise, and inspect refractory and spatial structure. Multiple units can trigger SpikeInterface's pairwise comparison step, which requires `pandas`.
+4. **Calibrate events and discover weak units.** The bundled scorer evaluates existing and proposed spikes. The engine subtracts fitted signals and examines the residual for repeatable weak units, then can rescore the result. The second scoring pass may be skipped after convergence.
+
+The engine can be active even if an individual motion estimate is inactive. The initial check uses two-second bins and requires at least four bins, five distinct depth coordinates and sufficient events. Non-rigid motion requires additional evidence and depth coverage. Residual discovery skips segments shorter than four seconds or without seed units. Inspect `audits[i]["motion"]` and `audits[i].get("residual_discover")` in [Outputs](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Outputs).
+
+See [Engine options](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Engine-options) for stage-specific options and [the 0.3.0 engine](https://github.com/IgarashiAkatuki/VanillaSort/blob/v0.3.0/src/vanillasort/engine/pipeline.py) for the call sequence.
+
+## The original local pipeline and its neural components
 
 ![Figure 1. VanillaSort architecture](https://raw.githubusercontent.com/wiki/IgarashiAkatuki/VanillaSort/assets/figure-1-architecture.png)
 
@@ -33,4 +46,4 @@ Template construction splits events into alternating one-second blocks. Each tar
 
 Residual fitting searches shifts of ±2 samples and shared amplitude scales from 0.5 to 2.0. Its evidence correction has weight 2 and is clipped to [−4, 4]. Event times are preserved. Events with insufficient template support retain their initial GMM assignments.
 
-The recording adapter applies these steps to local neighborhoods, followed by cross-patch deduplication and optional [fixed-K merging](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Configuration). The [paper results](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Paper-Results) present detection, complete sorting, and module ablations.
+The local recording adapter applies these steps to local neighborhoods, followed by cross-patch deduplication and optional [fixed-K merging](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Configuration). The [paper results](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Paper-Results) present detection, complete sorting, and module ablations.

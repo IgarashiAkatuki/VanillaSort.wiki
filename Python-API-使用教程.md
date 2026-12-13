@@ -2,6 +2,8 @@
 
 [English](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Python-API) | **简体中文** · [Wiki 首页](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E4%B8%AD%E6%96%87-Wiki)
 
+**VanillaSort 0.3.0** 新增了可跟踪漂移的完整引擎。建议先用 `vanillasort.sort(recording)` 运行。完整流程请按[安装与部署](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%AE%89%E8%A3%85%E4%B8%8E%E9%83%A8%E7%BD%B2)一并安装 `pandas`。[选择分选流程](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%88%86%E9%80%89%E6%B5%81%E7%A8%8B)列出了旧参数触发局部流程的条件。
+
 ## 1. 创建或加载记录
 
 `vanillasort.sort()` 接收 SpikeInterface `BaseRecording`。可以通过 SpikeInterface 读取器加载采集文件，也可以封装 NumPy 数组：
@@ -16,36 +18,36 @@ with np.load("recording.npz", allow_pickle=False) as data:
     fs_hz = float(data["fs_hz"])
 
 recording = NumpyRecording(traces_list=[traces], sampling_frequency=fs_hz)
-recording.set_channel_locations(coords)
+recording.set_dummy_probe_from_locations(coords)
 ```
 
 输入采用原始电压、有限二维通道坐标（微米）、每组或每个 shank 至少四个触点、每段至少 100 个采样点。坐标顺序与通道顺序一致。存在通道增益和偏移时程序自动应用；其余情况提供统一电压尺度的 traces。滤波与归一化在内部执行。
 
 VanillaSort 保留输入采样率和各段采样时钟。默认配置的处理路径使用最高 6 kHz 的滤波截止频率，因此采样率应高于 12 kHz。模型波形长度和时间窗口半径以采样点计。
 
+已有真实探针的记录请保留原始探针、shank 和分组信息。上面的数组示例用模拟探针表示单个通道组。
+
 ## 2. 分选并查看单元
 
 ```python
+import json
+from pathlib import Path
 import vanillasort
 
-sorting = vanillasort.sort(
-    recording,
-    components=22,
-    output_folder="output/api-recording",
-    device="auto",
-    seed=0,
-)
-
+out = Path("output/api-recording")
+sorting = vanillasort.sort(recording, output_folder=out, device="auto", seed=0)
+run = json.loads((out / "run.json").read_text(encoding="utf-8"))
+print(run.get("pipeline", "local"), sorting.get_num_units())
 for unit_id in sorting.unit_ids:
     samples = sorting.get_unit_spike_train(unit_id, segment_index=0)
     print(unit_id, len(samples))
-
-print(sorting.get_property("main_channel_id"))
+if "main_channel_id" in sorting.get_property_keys():
+    print(sorting.get_property("main_channel_id"))
 ```
 
-返回的 `BaseSorting` 可接入 SpikeInterface 分析工具。尖峰序列采用各段内从零开始的采样点索引，除以 `sorting.get_sampling_frequency()` 即得到秒数。`main_channel_id` 保留原始记录的通道 ID。
+返回的 `BaseSorting` 使用各段内从零开始的采样点索引，除以 `sorting.get_sampling_frequency()` 得到秒数。完整流程可能不包含 `main_channel_id`，读取前应先检查属性名。
 
-`output_folder=None` 将结果保留在内存。传入目录后会保存分选对象、各邻域数组和运行元数据。
+`output_folder=None` 时结果保留在内存。指定新建或空目录会保存 `sorting/`、`events.npz` 和 `run.json`。只有局部流程会额外保存逐邻域数组。两种输出结构见[输出与结果分析](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E8%BE%93%E5%87%BA%E4%B8%8E%E7%BB%93%E6%9E%9C%E5%88%86%E6%9E%90)。
 
 ## 3. 重新加载结果
 
@@ -56,13 +58,25 @@ restored = load("output/api-recording/sorting")
 restored.register_recording(recording)
 ```
 
-## 4. 较大探针与多记录段
+## 4. 调整完整引擎
 
-每组或每个 shank 划分为局部四通道邻域。`neighborhood_mode="dense"` 使用原始邻域集合，`"cover"` 选择确定性的覆盖子集，减少检测遍数。所选邻域覆盖全部触点，并遵循 group/shank 边界。邻域成员决定每次检测的空间上下文。
+下例使用符合条件的单段 30 kHz 记录，限制共享工作站上的并行度。采样率或模型可能变化时，建议先按默认的 `pipeline="auto"` 运行。
 
-事件经过主通道归属筛选，重叠邻域之间在 12 个采样点范围内去重。各记录段使用独立单元 ID。设置 `target_units` 后，程序将局部簇合并为每段指定数量的非空单元。[参数配置](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%8F%82%E6%95%B0%E9%85%8D%E7%BD%AE)列出合并策略及 17 个共享参数。
+```python
+import vanillasort
 
-## 5. 自定义门控
+sorting = vanillasort.sort(
+    recording, pipeline="full", device="auto", verbose=True,
+    engine_kwargs={"cpu_threads": 4, "gmm_workers": 2, "post_workers": 4},
+    output_folder="output/api-full",
+)
+```
+
+需要查看各阶段诊断时，可调用 `vanillasort.sort_recording(recording, work_folder="scratch", cpu_threads=4)`。此入口直接接受引擎关键字参数，返回 `(sorting, audit, decisions, ledger, additions)`。临时工作目录、输出目录、参数优先级及调参步骤见[引擎参数](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%BC%95%E6%93%8E%E5%8F%82%E6%95%B0)。
+
+多段输入请参阅[选择分选流程](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%88%86%E9%80%89%E6%B5%81%E7%A8%8B)中的逐段示例。0.3.0 的完整流程可能在拼接结果时出错。可逐段运行，或用 `pipeline="local"` 返回一个多段结果。
+
+## 5. 局部流程的自定义门控
 
 ```python
 import numpy as np
@@ -76,6 +90,7 @@ def keep_events(context):
 
 sorting = vanillasort.sort(
     recording,
+    pipeline="local",
     components=22,
     threshold=0.139,
     enable_gate=True,
@@ -108,5 +123,7 @@ sorting = vanillasort.sort(
 | `output_folder` | `None` | 新目录或空目录。 |
 | `verbose` | `True` | 终端进度显示。 |
 | `gate_fn` | `None` | 事件选择 Python 回调。 |
+| `pipeline` | `"auto"` | 可选 `"auto"`、`"full"` 或 `"local"`。 |
+| `engine_kwargs` | `None` | 完整引擎的参数字典。 |
 
 模型、设备、聚类及可序列化门控参数见[参数配置](https://github.com/IgarashiAkatuki/VanillaSort/wiki/%E5%8F%82%E6%95%B0%E9%85%8D%E7%BD%AE)。API 随机种子默认为 0，CLI 默认为 30。

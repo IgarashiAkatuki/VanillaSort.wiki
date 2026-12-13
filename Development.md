@@ -9,19 +9,22 @@ The installable package and research implementation share `src/vanillasort/` on 
 ```bash
 git clone https://github.com/IgarashiAkatuki/VanillaSort.git
 cd VanillaSort
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev]" pandas
 python -m pytest -q
 ```
 
 The suite uses synthetic recordings and locally generated small model weights. After changing inference, also run `vanillasort --self-test --device cpu --output output/dev-check` with the published model. Keep `run.json` with experiment outputs.
+
+The CLI self-test covers the local four-channel path. For a full-engine check, run the generated recording in [SpikeInterface](https://github.com/IgarashiAkatuki/VanillaSort/wiki/SpikeInterface) and inspect `run.json` for `pipeline="full"`, `audits` and the actual gate. Verify that the wheel contains `configs/small_weights.npz` and `engine/_legacy/local_flash_sm120.cubin`.
 
 ## Source layout
 
 | Path | Role |
 | --- | --- |
 | [src/vanillasort/api.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/api.py) | Recording API and BaseSorting results. |
+| [src/vanillasort/engine/pipeline.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/v0.3.0/src/vanillasort/engine/pipeline.py) | Full engine options and four-stage orchestration. |
 | [src/vanillasort/cli.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/cli.py) | Command-line input and export. |
-| [src/vanillasort/pipeline.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/pipeline.py) | Detection, embeddings, GMM, template refinement. |
+| [src/vanillasort/pipeline.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/pipeline.py) | Local detection, embeddings, GMM and template refinement. |
 | [src/vanillasort/ops.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/ops.py) | Signal and numerical operations. |
 | [src/vanillasort/geometry.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/geometry.py) | Neighborhoods, ownership, overlap suppression. |
 | [src/vanillasort/gating.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/gating.py) | Event-SNR selection and custom gate context. |
@@ -33,7 +36,7 @@ The suite uses synthetic recordings and locally generated small model weights. A
 | [examples/reproduce_si_4832.py](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/examples/reproduce_si_4832.py) | Cached 64-channel example. |
 | [docs/](https://github.com/IgarashiAkatuki/VanillaSort/tree/main/docs/) | Bilingual navigation to GitHub Wiki. |
 | [pyproject.toml](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/pyproject.toml) | Package metadata and dependencies. |
-| [requirements.txt](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/requirements.txt) | Historical numerical reference versions. |
+| [requirements.txt](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/requirements.txt) | Development dependency bounds. |
 
 ## SpikeInterface integration tests
 
@@ -52,7 +55,7 @@ SpikeInterface also maintains its shared `SorterCommonTestSuite` for VanillaSort
 Update `pyproject.toml`, `src/vanillasort/__init__.py`, and `CHANGELOG.md` together. Build from a clean checkout with a fresh `dist/` directory:
 
 ```bash
-python -m pip install -e ".[dev]" build twine
+python -m pip install -e ".[dev]" pandas build twine
 python -m pytest -q
 python -m build
 python -m twine check --strict dist/*
@@ -60,7 +63,7 @@ python -m pip install --force-reinstall --no-deps dist/*.whl
 python -m pytest -q
 ```
 
-Commit on `main`, create a matching version tag such as `v0.2.2`, and push it. The [publish workflow](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/.github/workflows/publish.yml) checks the tag, builds distributions, tests the installed wheel, and publishes via PyPI Trusted Publishing. Create a GitHub release with the changelog entry, then install the published version in a fresh environment and run the self-test.
+Commit on `main`, create a matching version tag such as `v0.3.0`, and push it. The [publish workflow](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/.github/workflows/publish.yml) checks the tag, builds distributions, tests the installed wheel, and publishes via PyPI Trusted Publishing. Create a GitHub release with the changelog entry, then install the published version in a fresh environment and run the self-test.
 
 | Trusted Publisher field | Value |
 | --- | --- |

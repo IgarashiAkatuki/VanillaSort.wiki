@@ -11,7 +11,13 @@ The default bundle is `hybrid-janelia-2026.09`, hosted at [Kohaku2580/VanillaSor
 | VanillaDet | `detector_mask_r4_best_ap.pt` | `c112499b0077d3613ef5b791f61130eacb75d090bea4f6fa9d59aabc0c2aa1a6` |
 | HuiduRep | `HuiduRep.pt` | `048203dbb326e159f4320bc4a7204c93a9951477b8c9995a75728bb87378da68` |
 
-Registry: [default_model.json](https://github.com/IgarashiAkatuki/VanillaSort/blob/main/src/vanillasort/configs/default_model.json). Importing the package loads its public API; model resolution begins when verification or inference is requested.
+Registry: [default_model.json](https://github.com/IgarashiAkatuki/VanillaSort/blob/v0.3.0/src/vanillasort/configs/default_model.json). Importing the package loads its public API; model resolution begins when verification or inference is requested.
+
+## What ships with 0.3.0
+
+The same VanillaDet and HuiduRep checkpoints serve both pipelines. The package also contains a compact event scorer (`configs/small_weights.npz`) and an optional Windows SM120 detector kernel. `detector_attention="auto"` falls back to PyTorch on unsupported systems. Keep `scorer="small"` for the bundled scoring model. The `"trees"` option requires a file outside the 0.3.0 distribution.
+
+A local directory containing the published model configuration can still select the full engine. Use [Choosing a pipeline](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Pipelines) for the architecture checks. `model_path` specifies storage. Use `pipeline="local"` separately when you want the local algorithm.
 
 ## Cache and offline deployment
 
@@ -50,7 +56,7 @@ import vanillasort
 sorting = vanillasort.sort(
     recording,
     model_path="models/local-model",
-    components=22,
+    pipeline="auto",
     output_folder="output/local-model",
 )
 ```

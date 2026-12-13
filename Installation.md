@@ -4,7 +4,7 @@
 
 ## Environment
 
-VanillaSort requires Python 3.10+ and PyTorch 2.7+. Python 3.11 or 3.12 is a convenient choice for a new environment. Execution devices are CPU and NVIDIA CUDA; use CPU on macOS.
+Use Python 3.11 or 3.12 for the commands below. VanillaSort 0.3.0 declares Python ≥3.10 and PyTorch ≥2.7, and the SpikeInterface 0.106.0 release used here requires Python ≥3.11. Supported devices are CPU and NVIDIA CUDA. Use CPU on macOS.
 
 ```bash
 python -m venv .venv
@@ -28,8 +28,10 @@ The NVIDIA driver must support the selected CUDA wheel. `device="auto"` chooses 
 
 ## Install and run
 
+This guide uses VanillaSort 0.3.0 and SpikeInterface 0.106.0. Install `pandas` explicitly. In 0.3.0, comparing multiple units during structural cleanup can call a SpikeInterface function that imports it. VanillaSort installs Numba and tqdm as dependencies.
+
 ```bash
-python -m pip install --upgrade "vanillasort>=0.2.2"
+python -m pip install --upgrade "vanillasort==0.3.0" "spikeinterface==0.106.0" pandas
 vanillasort --help
 vanillasort --verify-only
 vanillasort --self-test --device cpu --output output/self-test
@@ -53,7 +55,7 @@ vanillasort --verify-only
 vanillasort --input recording.npz --components 22 --device cuda:0 --output output/session-01
 ```
 
-The CLI input is a four-channel NumPy recording. For a larger probe, follow the [Python API](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Python-API) or [SpikeInterface](https://github.com/IgarashiAkatuki/VanillaSort/wiki/SpikeInterface) tutorial. Each selected four-channel neighborhood is processed across the full segment. Reserve host RAM for filtering, normalization, and event storage; see [Runtime and performance](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Performance).
+The four-channel CLI self-test checks the local workflow. To test the full engine with generated data, run the complete [SpikeInterface](https://github.com/IgarashiAkatuki/VanillaSort/wiki/SpikeInterface) example. For a real probe start with [Python API](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Python-API), then check [Choosing a pipeline](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Pipelines) and [Performance](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Performance) for routing and scratch-space requirements.
 
 For an offline machine, prepare the environment and weights on a connected machine with the same platform, then follow [Models and offline use](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Models). For editable source installation, see [Development](https://github.com/IgarashiAkatuki/VanillaSort/wiki/Development).
 
@@ -65,4 +67,6 @@ For an offline machine, prepare the environment and weights on a connected machi
 | CUDA availability prints `False` | Install the CUDA wheel matching the driver, or select `--device cpu`. |
 | Model download fails | Run `vanillasort --verify-only` with network access, then reuse that cache. |
 | Output directory contains results | Choose a new run directory. |
-| Short recording has fewer events than K | Choose a smaller `components` value, with K ≥ 2. |
+| Too few events for K on the local path | Use a longer segment or lower `components` to at least 2. On full, `components` does not set the local fit size. |
+| `No module named 'pandas'` | Run `python -m pip install pandas` in the sorting environment and choose a new output folder. |
+| `This recording is not serializable` | Save the recording in binary format before passing it to `run_sorter`. See [SpikeInterface](https://github.com/IgarashiAkatuki/VanillaSort/wiki/SpikeInterface). |
